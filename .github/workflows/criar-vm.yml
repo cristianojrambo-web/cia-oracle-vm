@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      teste_email:
+        description: "Só criar um issue de teste de e-mail"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +20,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  teste-email:
+    if: github.event_name == 'workflow_dispatch' && inputs.teste_email
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create -R "${{ github.repository }}" --title "Teste de aviso por e-mail" \
+            --assignee "${{ github.repository_owner }}" \
+            --body "@${{ github.repository_owner }} teste: este issue foi criado pelo workflow para conferir se o e-mail de notificação chega."
+
   tentar:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.teste_email) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -67,5 +84,6 @@ jobs:
           ip=$(python -c "import json;print(json.load(open('dados/oracle_vm.json'))['ip_publico'])")
           echo "### Máquina pronta — IP público: $ip" >> "$GITHUB_STEP_SUMMARY"
           gh issue create --title "✅ Máquina cia criada — IP $ip" \
-            --body "A máquina Oracle **cia** está ligada. IP público: \`$ip\` (usuário ssh: ubuntu). O workflow foi desligado."
+            --assignee "${{ github.repository_owner }}" \
+            --body "@${{ github.repository_owner }} a máquina Oracle **cia** está ligada. IP público: \`$ip\` (usuário ssh: ubuntu). O workflow foi desligado."
           gh workflow disable criar-vm-oracle
