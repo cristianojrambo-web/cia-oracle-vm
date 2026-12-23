@@ -1,0 +1,71 @@
+name: criar-vm-oracle
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: criar-vm
+  cancel-in-progress: false
+
+jobs:
+  tentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: criar_vm_oracle.py
+      - run: pip install -q oci
+      - name: Configurar OCI
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" > ~/.oci/oci_api_key.pem
+          chmod 600 ~/.oci/oci_api_key.pem
+          cat > ~/.oci/config <<CFG
+          [DEFAULT]
+          user=$OCI_USER
+          fingerprint=$OCI_FINGERPRINT
+          tenancy=$OCI_TENANCY
+          region=sa-saopaulo-1
+          key_file=~/.oci/oci_api_key.pem
+          CFG
+          chmod 600 ~/.oci/config
+      - name: Tentar criar
+        id: criar
+        env:
+          SSH_PUB_FILE: oracle_cia.pub
+          SAIDA_JSON: dados/oracle_vm.json
+          LOG_FILE: dados/oracle_vm.log
+          OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+        run: |
+          set +e
+          python criar_vm_oracle.py --uma-vez
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = "3" ]; then echo "Sem vaga desta vez."; exit 0; fi
+          exit $code
+      - name: Avisar e desligar
+        if: steps.criar.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ip=$(python -c "import json;print(json.load(open('dados/oracle_vm.json'))['ip_publico'])")
+          echo "### Máquina pronta — IP público: $ip" >> "$GITHUB_STEP_SUMMARY"
+          gh issue create --title "✅ Máquina cia criada — IP $ip" \
+            --body "A máquina Oracle **cia** está ligada. IP público: \`$ip\` (usuário ssh: ubuntu). O workflow foi desligado."
+          gh workflow disable criar-vm-oracle
