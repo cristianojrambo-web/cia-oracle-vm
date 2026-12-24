@@ -2,7 +2,8 @@ name: criar-vm-oracle
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    # Só reserva: o job abaixo fica ~5h40 tentando a cada 30 min e se religa sozinho no fim.
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       teste_email:
@@ -34,7 +35,7 @@ jobs:
   tentar:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.teste_email) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,7 +63,7 @@ jobs:
           key_file=~/.oci/oci_api_key.pem
           CFG
           chmod 600 ~/.oci/config
-      - name: Tentar criar
+      - name: Tentar criar (a cada 30 min, por ~5h40)
         id: criar
         env:
           SSH_PUB_FILE: oracle_cia.pub
@@ -71,10 +72,18 @@ jobs:
           OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
         run: |
           set +e
-          python criar_vm_oracle.py --uma-vez
-          code=$?
+          fim=$(( $(date +%s) + 340*60 ))
+          code=3
+          while :; do
+            python criar_vm_oracle.py --uma-vez
+            code=$?
+            [ "$code" != "3" ] && break
+            [ $(( $(date +%s) + 30*60 )) -ge $fim ] && break
+            echo "Próxima tentativa em 30 min ($(date -u -d '+30 min' +%H:%MZ))."
+            sleep 1800
+          done
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          if [ "$code" = "3" ]; then echo "Sem vaga desta vez."; exit 0; fi
+          [ "$code" = "3" ] && exit 0
           exit $code
       - name: Avisar e desligar
         if: steps.criar.outputs.code == '0'
@@ -87,3 +96,8 @@ jobs:
             --assignee "${{ github.repository_owner }}" \
             --body "@${{ github.repository_owner }} a máquina Oracle **cia** está ligada. IP público: \`$ip\` (usuário ssh: ubuntu). O workflow foi desligado."
           gh workflow disable criar-vm-oracle
+      - name: Religar (próximo turno de ~5h40)
+        if: steps.criar.outputs.code == '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run criar-vm-oracle -R "${{ github.repository }}"

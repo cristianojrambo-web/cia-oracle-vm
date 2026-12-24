@@ -3,7 +3,7 @@
 Pede à Oracle Cloud (Always Free, São Paulo) a máquina `cia` — 4 OCPU / 24 GB Ampere A1,
 Ubuntu 24.04, disco 100 GB — até haver vaga ("Out of host capacity").
 
-Roda no GitHub Actions a cada 30 min (`.github/workflows/criar-vm.yml`), uma tentativa por vez.
+Roda no GitHub Actions: cada execução fica ~5h40 tentando a cada 30 min e se religa sozinha no fim
 Quando consegue, abre uma issue com o IP público e desliga o próprio workflow.
 
 Secrets do repositório: `OCI_USER`, `OCI_FINGERPRINT`, `OCI_TENANCY`, `OCI_KEY` (chave privada PEM).
