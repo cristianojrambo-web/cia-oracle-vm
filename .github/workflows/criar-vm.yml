@@ -2,7 +2,7 @@ name: criar-vm-oracle
 
 on:
   schedule:
-    # Só reserva: o job abaixo fica ~5h40 tentando a cada 30 min e se religa sozinho no fim.
+    # Só reserva: o job abaixo fica ~5h40 tentando a cada 5 min e se religa sozinho no fim.
     - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
@@ -63,7 +63,7 @@ jobs:
           key_file=~/.oci/oci_api_key.pem
           CFG
           chmod 600 ~/.oci/config
-      - name: Tentar criar (a cada 30 min, por ~5h40)
+      - name: Tentar criar (a cada 5 min, por ~5h40)
         id: criar
         env:
           SSH_PUB_FILE: oracle_cia.pub
@@ -77,10 +77,10 @@ jobs:
           while :; do
             python criar_vm_oracle.py --uma-vez
             code=$?
+            if [ "$code" = "4" ]; then pausa=900; code=3; else pausa=300; fi
             [ "$code" != "3" ] && break
-            [ $(( $(date +%s) + 30*60 )) -ge $fim ] && break
-            echo "Próxima tentativa em 30 min ($(date -u -d '+30 min' +%H:%MZ))."
-            sleep 1800
+            [ $(( $(date +%s) + pausa )) -ge $fim ] && break
+            sleep $pausa
           done
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" = "3" ] && exit 0

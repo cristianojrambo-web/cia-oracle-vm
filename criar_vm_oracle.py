@@ -186,7 +186,7 @@ def main():
         except (oci.exceptions.RequestException, ConnectionError) as e:
             log.info("Tentativa %d: sem conexão (%s).", tentativa, type(e).__name__)
         if a.uma_vez:
-            sys.exit(3)
+            sys.exit(4 if espera > a.intervalo else 3)
         time.sleep(espera + random.randint(0, 30))
 
 
