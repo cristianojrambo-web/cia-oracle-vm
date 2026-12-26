@@ -33,8 +33,8 @@ LOG = RAIZ / "dados" / "oracle_vm.log"
 
 NOME = "cia"
 SHAPE = "VM.Standard.A1.Flex"
-OCPUS = 4
-MEMORIA_GB = 24
+OCPUS = 2
+MEMORIA_GB = 12
 DISCO_GB = 100
 VPU = 10
 VCN_NOME = "cia-rede"
